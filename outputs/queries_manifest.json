@@ -1,0 +1,114 @@
+{
+  "dataset": "Zippto Night Owl v1.1",
+  "timezone_assumption": "created_at values ending in Z are UTC; offset-free created_at values are interpreted as UTC, then converted to Asia/Kolkata.",
+  "night_window": "Night is local hour 00:00 through 03:59 IST, equivalent to local_hour >= 0 and local_hour < 4; 04:00 is day.",
+  "refund_linkage": "Refund order_id values end in -R; base_order_id removes that suffix. Negative refund rows remain linked to delivered base orders.",
+  "duplicate_resolution": "Deduplicate raw rows by order_id before test filtering, retaining the app copy first and using the original raw row order as the final tie-breaker.",
+  "deliverables": {
+    "experiment_effects": "outputs/experiment_effects_with_uncertainty.csv",
+    "experiment_novelty": "outputs/experiment_novelty_by_week.csv",
+    "experiment_group_readout": "outputs/experiment_group_readout.csv",
+    "cfo_memo": "docs/cfo_memo.md",
+    "ai_judgment": "docs/ai_judgment.md",
+    "data_quality": "docs/data_quality.md",
+    "dashboard": "dashboard/index.html"
+  },
+  "queries": {
+    "Q1": {
+      "question": "How many delivered orders are there after cleaning (all 16 weeks)?",
+      "metric": "delivered_orders_all_weeks",
+      "script": "src/01_clean_audit.py",
+      "primary_output": "outputs/q1_delivered_orders.csv",
+      "audit_output": null,
+      "logic_snippet": "q1_count = len(delivered)"
+    },
+    "Q2": {
+      "question": "What is the net GMV (GMV minus refunds) by city since launch? Rank the cities.",
+      "metric": "net_gmv_by_city_ranked",
+      "script": "src/02_commercial_ops.py",
+      "primary_output": "outputs/q2_net_gmv_by_city.csv",
+      "audit_output": null,
+      "logic_snippet": "city_net_gmv = city_gmv.add(city_refunds, fill_value=0).rename(\"net_gmv\")"
+    },
+    "Q3": {
+      "question": "What share of orders since launch are night orders (%)?",
+      "metric": "night_order_share_pct",
+      "script": "src/02_commercial_ops.py",
+      "primary_output": "outputs/q3_night_order_share.csv",
+      "audit_output": null,
+      "logic_snippet": "night_order_share_pct = launch_night_count / launch_order_count * 100"
+    },
+    "Q4": {
+      "question": "What is the average order value (GMV) of night orders and of day orders since launch?",
+      "metric": "aov_gmv_by_period",
+      "script": "src/02_commercial_ops.py",
+      "primary_output": "outputs/q4_aov_night_day.csv",
+      "audit_output": null,
+      "logic_snippet": "aov_gmv=(\"gmv\", \"mean\")"
+    },
+    "Q5": {
+      "question": "What is the on-time % (delivered within the promised minutes) for night and for day orders since launch?",
+      "metric": "on_time_pct_by_period",
+      "script": "src/02_commercial_ops.py",
+      "primary_output": "outputs/q5_on_time_night_day.csv",
+      "audit_output": null,
+      "logic_snippet": "on_time_pct=(\"on_time\", \"mean\")"
+    },
+    "Q6": {
+      "question": "What is the contribution margin per order for night and for day orders since launch?",
+      "metric": "contribution_margin_per_order",
+      "script": "src/03_unit_economics_retention.py",
+      "primary_output": "outputs/q6_cm_per_order_night_day.csv",
+      "audit_output": "outputs/q6_store_night_cost_audit.csv",
+      "logic_snippet": "night_cm_per_order = night_cm_total / night_order_count"
+    },
+    "Q7": {
+      "question": "Which city has the most negative contribution margin per night order?",
+      "metric": "contribution_margin_per_night_order_by_city",
+      "script": "src/03_unit_economics_retention.py",
+      "primary_output": "outputs/q7_night_cm_by_city.csv",
+      "audit_output": null,
+      "logic_snippet": "q7[\"contribution_margin_per_night_order\"] = (\n        q7[\"contribution_margin_total\"]\n        / q7[\"night_order_count\"].where(q7[\"night_order_count\"].gt(0))\n    )"
+    },
+    "Q8": {
+      "question": "What is the night repeat rate: of customers with at least one night order since launch, what % placed 2 or more?",
+      "metric": "night_repeat_rate_pct",
+      "script": "src/03_unit_economics_retention.py",
+      "primary_output": "outputs/q8_night_repeat_rate.csv",
+      "audit_output": null,
+      "logic_snippet": "night_repeat_rate_pct = (\n        repeat_customers / customers_with_night_order * 100\n    )"
+    },
+    "Q9": {
+      "question": "What is the refund rate (refunded GMV as % of GMV) for night and for day orders since launch?",
+      "metric": "refund_rate_pct_by_period",
+      "script": "src/02_commercial_ops.py",
+      "primary_output": "outputs/q9_refund_rate_night_day.csv",
+      "audit_output": null,
+      "logic_snippet": "q9[\"refund_rate_pct\"] = q9[\"refunded_gmv\"] / q9[\"gmv\"] * 100"
+    },
+    "Q10": {
+      "question": "How many duplicate order rows did you remove?",
+      "metric": "duplicate_order_rows_removed",
+      "script": "src/01_clean_audit.py",
+      "primary_output": "outputs/q10_duplicates_removed.csv",
+      "audit_output": null,
+      "logic_snippet": "duplicate_rows_removed = len(raw) - len(deduplicated)"
+    },
+    "Q11": {
+      "question": "How many raw rows have timestamps stamped in UTC?",
+      "metric": "raw_utc_stamped_rows",
+      "script": "src/01_clean_audit.py",
+      "primary_output": "outputs/q11_utc_stamped_rows.csv",
+      "audit_output": null,
+      "logic_snippet": "q11_count = int(raw_utc_stamped.sum())"
+    },
+    "Q12": {
+      "question": "How many night orders per assigned user did the free-delivery group and the control group place since launch, and what is the % lift?",
+      "metric": "night_orders_per_assigned_user_and_lift_pct",
+      "script": "src/04_experiment.py",
+      "primary_output": "outputs/q12_experiment_night_orders_per_user.csv",
+      "audit_output": "outputs/q12_assigned_user_denominator_audit.csv",
+      "logic_snippet": "lift_pct = (free_delivery_mean - control_mean) / control_mean * 100"
+    }
+  }
+}

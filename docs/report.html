@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zippto Night Owl — Analysis Report</title>
+  <style>
+    body { max-width: 980px; margin: 32px auto; font-family: Arial, sans-serif; line-height: 1.55; color: #172033; }
+    h1, h2 { color: #172033; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    th, td { border: 1px solid #ccd5e2; padding: 8px; vertical-align: top; }
+    th { background: #edf2f8; }
+    .memo { border: 2px solid #172033; padding: 16px; margin-top: 32px; }
+  </style>
+</head>
+<body>
+  <h1>Zippto Night Owl — Round 2 Report</h1>
+  <p>Public-link-ready report for the 12 business questions, data quality, unit economics, and experiment readout.</p>
+  <h2>12 Questions</h2>
+  <table>
+    <thead><tr><th>Q</th><th>Answer</th><th>Query/logic</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><strong>316,981</strong> delivered orders.</td><td><code>len(delivered)</code></td></tr>
+      <tr><td>2</td><td>Bengaluru 32,268,435.27; Mumbai 29,292,680.89; Gurugram 17,101,998.29; Hyderabad 16,890,448.13 INR net GMV.</td><td><code>city_gmv.add(city_refunds).sort_values(ascending=False)</code></td></tr>
+      <tr><td>3</td><td><strong>24.6816%</strong> (43,062 / 174,470).</td><td><code>night_orders / delivered_orders * 100</code></td></tr>
+      <tr><td>4</td><td>Night AOV <strong>554.33 INR</strong>; day AOV <strong>559.89 INR</strong>.</td><td><code>gmv.groupby(period).mean()</code></td></tr>
+      <tr><td>5</td><td>Night on-time <strong>68.82%</strong>; day on-time <strong>68.91%</strong>.</td><td><code>(delivered_minutes &lt;= promised_minutes).groupby(period).mean()</code></td></tr>
+      <tr><td>6</td><td>Night CM/order <strong>20.04 INR</strong>; day CM/order <strong>92.24 INR</strong>.</td><td>Net revenue minus rider, packaging, and enabled-store-night cost, divided by order count.</td></tr>
+      <tr><td>7</td><td>Hyderabad, <strong>-0.40 INR</strong> per night order.</td><td>City total CM divided by city night-order count; rank ascending.</td></tr>
+      <tr><td>8</td><td><strong>48.23%</strong> (11,405 / 23,645).</td><td><code>customer_night_counts.ge(2).sum() / customer_night_counts.size</code></td></tr>
+      <tr><td>9</td><td>Night refund rate <strong>1.87%</strong>; day refund rate <strong>1.96%</strong>.</td><td><code>absolute_refund_gmv.groupby(period).sum() / gmv.groupby(period).sum()</code></td></tr>
+      <tr><td>10</td><td><strong>3,702</strong> duplicate rows removed.</td><td><code>len(raw) - len(deduplicated)</code></td></tr>
+      <tr><td>11</td><td><strong>102,224</strong> raw Z-stamped UTC rows.</td><td><code>created_at.str.endswith("Z").sum()</code></td></tr>
+      <tr><td>12</td><td>Control <strong>1.0092</strong>; free delivery <strong>1.0412</strong>; lift <strong>3.18%</strong>.</td><td><code>night_orders_by_assigned_user.mean(group)</code>; percentage lift vs control.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Night definition and data quality</h2>
+  <p>Night is the half-open IST window 00:00 to 04:00: <code>local_hour &gt;= 0 and local_hour &lt; 4</code>. Offset-free timestamps are interpreted as UTC per the analysis brief, then converted to IST. Z-stamped raw rows are counted before conversion. Refund IDs ending in <code>-R</code> remain negative rows linked to delivered base IDs.</p>
+
+  <h2>Experiment readout</h2>
+  <p>Conversion: 56.12% control versus 56.47% free delivery, +0.36 percentage points (approximate 95% CI -0.59 to +1.30, p=0.463). Frequency: +0.032 night orders per assigned user (95% CI +0.0086 to +0.0555, p=0.0075). Night AOV: -0.80 INR (95% CI -5.84 to +4.23). Night margin: -5.72 INR per order (95% CI -7.11 to -4.33).</p>
+
+  <section class="memo">
+    <h2>CFO Memo — One-Page Decision</h2>
+    <p><strong>Decision:</strong> Pilot cautiously with city-level guardrails, not as an unconditional rollout.</p>
+    <p><strong>Evidence:</strong> (1) Free delivery increased night frequency 3.18%. (2) Night CM/order is only 20.04 INR versus 92.24 INR for day. (3) Hyderabad is -0.40 INR per night order.</p>
+    <p><strong>Risks:</strong> Conversion is uncertain; the assignment is 20,902 control versus 21,098 free-delivery; UTC assumptions affect midnight windows; and fixed store-night costs are material.</p>
+    <p><strong>Recommendation:</strong> Extend for four weeks in Mumbai and Bengaluru, with Hyderabad and Gurugram under cost review and conversion/margin gates.</p>
+  </section>
+
+  <h2>Deliverables</h2>
+  <ul>
+    <li>Query manifest: <a href="../outputs/queries_manifest.json">queries_manifest.json</a></li>
+    <li>Dashboard: <a href="../dashboard/index.html">dashboard/index.html</a></li>
+    <li>Source scripts: <a href="../src/">src/</a></li>
+  </ul>
+</body>
+</html>

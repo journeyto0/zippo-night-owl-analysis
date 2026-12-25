@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zippto Night Owl Dashboard</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #f4f7fb; color: #172033; }
+    header { padding: 24px; background: #172033; color: white; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+    .filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    select { padding: 8px; border-radius: 6px; border: 1px solid #bdc7d8; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
+    .card { background: white; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px #dfe5ef; }
+    .card strong { display: block; margin-top: 8px; font-size: 24px; }
+    table { width: 100%; border-collapse: collapse; background: white; margin-top: 16px; }
+    th, td { padding: 10px; border-bottom: 1px solid #e5e9f0; text-align: left; }
+  </style>
+</head>
+<body>
+  <header><h1>Zippto Night Owl</h1><p>Orders, GMV, AOV, margin, repeat, on-time, and experiment</p></header>
+  <main>
+    <div class="filters">
+      <label>City <select id="city"><option value="All">All</option><option>Bengaluru</option><option>Mumbai</option><option>Gurugram</option><option>Hyderabad</option></select></label>
+      <label>Period <select id="period"><option value="All">All</option><option value="night">Night</option><option value="day">Day</option></select></label>
+      <label>Experiment <select id="experiment"><option value="All">All</option><option value="control">Control</option><option value="free_delivery">Free delivery</option></select></label>
+    </div>
+    <div class="cards">
+      <div class="card">Delivered orders<strong id="orders">-</strong></div>
+      <div class="card">Night share<strong id="nightShare">-</strong></div>
+      <div class="card">Night AOV<strong id="nightAov">-</strong></div>
+      <div class="card">Night CM/order<strong id="nightCm">-</strong></div>
+      <div class="card">Night repeat rate<strong id="repeatRate">-</strong></div>
+      <div class="card">Experiment lift<strong id="lift">-</strong></div>
+    </div>
+    <table>
+      <thead><tr><th>City / Metric</th><th>Value</th></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </main>
+  <script>
+    const fmt = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2});
+    async function csv(path) {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(path);
+      const [headerLine, ...lines] = (await response.text()).trim().split(/\r?\n/);
+      const headers = headerLine.split(',');
+      return lines.map(line => {
+        const values = line.split(',');
+        return Object.fromEntries(headers.map((h,i) => [h, values[i]]));
+      });
+    }
+    async function render() {
+      const [q1, q2, q3, q4, q6, q7, q8, q12] = await Promise.all([
+        csv('../outputs/q1_delivered_orders.csv'), csv('../outputs/q2_net_gmv_by_city.csv'),
+        csv('../outputs/q3_night_order_share.csv'), csv('../outputs/q4_aov_night_day.csv'),
+        csv('../outputs/q6_cm_per_order_night_day.csv'), csv('../outputs/q7_night_cm_by_city.csv'),
+        csv('../outputs/q8_night_repeat_rate.csv'), csv('../outputs/q12_experiment_night_orders_per_user.csv')
+      ]);
+      const city = document.getElementById('city').value;
+      document.getElementById('orders').textContent = fmt.format(+q1[0].value);
+      document.getElementById('nightShare').textContent = fmt.format(+q3[0].night_order_share_pct) + '%';
+      const nightAov = q4.find(row => row.period === 'night');
+      document.getElementById('nightAov').textContent = fmt.format(+nightAov.aov_gmv);
+      const nightCm = q6.find(row => row.period === 'night');
+      document.getElementById('nightCm').textContent = fmt.format(+nightCm.contribution_margin_per_order);
+      document.getElementById('repeatRate').textContent = fmt.format(+q8[0].night_repeat_rate_pct) + '%';
+      const free = q12.find(row => row.experiment_group === 'free_delivery');
+      document.getElementById('lift').textContent = fmt.format(+free.lift_vs_control_pct) + '%';
+      const rows = city === 'All' ? q2 : q2.filter(row => row.city === city);
+      document.getElementById('body').innerHTML = rows.map(row =>
+        `<tr><td>${row.city || row.city_clean || 'Metric'}</td><td>${fmt.format(+row.net_gmv)}</td></tr>`
+      ).join('');
+    }
+    ['city','period','experiment'].forEach(id => document.getElementById(id).addEventListener('change', render));
+    render().catch(error => document.getElementById('body').innerHTML = `<tr><td colspan="2">Serve dashboard with a local HTTP server: ${error.message}</td></tr>`);
+  </script>
+</body>
+</html>
