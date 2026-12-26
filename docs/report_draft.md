@@ -25,7 +25,10 @@ All answers below are calculated by the pandas scripts and saved CSVs. Monetary 
 - There were 14,455 since-launch night orders at stores whose `night_enabled` value is false. Per the cost-sheet field and note, night store costs are charged only for enabled stores; those orders still incur rider and packaging costs.
 - The night cost domain contains 16 enabled stores × 57 calendar nights = 912 store-nights, totaling 2,097,600. The complete domain is left-joined to activity; this dataset has zero zero-order store-nights.
 - The assignment groups are not exactly 1:1: 20,902 control users versus 21,098 free-delivery users. Q12 uses each group's actual assigned-user denominator, keeps all assigned users (including zero-order users), and reports the imbalance rather than silently forcing equal denominators.
-- Experiment uncertainty: conversion changed 56.12% to 56.47% (effect +0.36 percentage points; approximate 95% CI -0.59 to +1.30, p=0.463). Night frequency increased significantly (+0.032 orders/user; 95% CI +0.0086 to +0.0555, p=0.0075). Night AOV was unchanged within uncertainty (-0.80 INR/order; 95% CI -5.84 to +4.23). Experiment-night margin differed significantly (-5.72 INR/order for free delivery; 95% CI -7.11 to -4.33).
+- Randomization diagnostics compare signup tenure, pre-launch delivered order count, pre-launch night orders, pre-launch GMV, and customer-city shares between assigned groups. All eight standardized mean differences are below 0.1 (maximum absolute SMD 0.0256); this supports baseline balance but does not prove random assignment was implemented correctly.
+- Experiment uncertainty is calculated at the assigned-customer unit. Conversion changed 56.12% to 56.47% (effect +0.36 percentage points; approximate 95% CI -0.59 to +1.30, p=0.463). Night frequency increased +0.032 orders/user (95% CI +0.0086 to +0.0555, p=0.0075). Purchaser-conditional user-mean night AOV difference was +1.90 INR (95% CI -3.83 to +7.63, p=0.515). Purchaser-conditional user-mean CM/order difference was -3.82 INR (95% CI -5.15 to -2.50, approximate p<0.001). Night CM per assigned user, including zero-order users as zero, differed by -4.47 INR (95% CI -5.79 to -3.14, approximate p<0.001).
+- Weekly novelty analysis uses all 42,000 assigned users in every observed week, with zero-order users included. The treatment-minus-control change from the first four to the last four weekly frequencies was -0.0037 orders per user-week (95% CI -0.0083 to +0.0009, p=0.112); exploratory evidence does not establish a novelty fade.
+- Contribution margin by city and IST hour is available in [`q6_cm_by_city_hour.csv`](../outputs/q6_cm_by_city_hour.csv). Store-night fixed cost is allocated across all night orders in its city over the full launch horizon, so city/hour margins sum back to city night CM and include zero-activity store-night cost.
 - 917 raw order rows have customer IDs absent from `customers.csv`; however, the Q12 eligible post-launch night-order rows all matched assignments. Q8 uses customer IDs from cleaned delivered orders directly and does not require a customer-dimension join.
 
 ## Reproducible outputs
@@ -36,6 +39,11 @@ All answers below are calculated by the pandas scripts and saved CSVs. Monetary 
 - Unit economics and retention: [`q6_cm_per_order_night_day.csv`](../outputs/q6_cm_per_order_night_day.csv), [`q6_store_night_cost_audit.csv`](../outputs/q6_store_night_cost_audit.csv), [`q7_night_cm_by_city.csv`](../outputs/q7_night_cm_by_city.csv), [`q8_night_repeat_rate.csv`](../outputs/q8_night_repeat_rate.csv)
 - Experiment: [`q12_experiment_night_orders_per_user.csv`](../outputs/q12_experiment_night_orders_per_user.csv), [`q12_assigned_user_denominator_audit.csv`](../outputs/q12_assigned_user_denominator_audit.csv)
 - Experiment uncertainty and novelty: [`experiment_effects_with_uncertainty.csv`](../outputs/experiment_effects_with_uncertainty.csv), [`experiment_novelty_by_week.csv`](../outputs/experiment_novelty_by_week.csv)
+- Experiment novelty summary: [`experiment_novelty_summary.csv`](../outputs/experiment_novelty_summary.csv)
+- Experiment baseline balance: [`experiment_randomization_balance.csv`](../outputs/experiment_randomization_balance.csv)
+- Contribution margin by city and hour: [`q6_cm_by_city_hour.csv`](../outputs/q6_cm_by_city_hour.csv)
+- Data-quality counts and spelling impact: [`data_quality_counts.csv`](../outputs/data_quality_counts.csv), [`data_quality_city_spellings.csv`](../outputs/data_quality_city_spellings.csv)
+- Dashboard source rows: [`dashboard_orders.csv`](../outputs/dashboard_orders.csv)
 
 ## Additional submissions
 

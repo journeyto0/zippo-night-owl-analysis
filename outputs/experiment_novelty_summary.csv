@@ -1,0 +1,2 @@
+early_weeks,late_weeks,early_week_count,late_week_count,early_and_late_user_n,treatment_minus_control_change_in_weekly_frequency,ci95_low,ci95_high,p_value_normal_approx,interpretation
+2026-09-28|2026-10-05|2026-10-12|2026-10-19,2026-11-02|2026-11-09|2026-11-16|2026-11-23,4,4,42000,-0.003701937762835089,-0.008268417293614046,0.000864541767943869,0.11207710241456281,Negative effect is consistent with treatment lift fading; this is exploratory.

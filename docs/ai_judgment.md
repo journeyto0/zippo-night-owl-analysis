@@ -10,4 +10,4 @@ AI accelerated schema discovery, duplicate detection, city normalization, reconc
 - The experiment script independently preserves the full assignment denominator and includes normal-approximation confidence intervals.
 
 ## One place AI was wrong
-The initial implementation treated the night window as hours 0 through 3 conceptually but did not keep 04:00 visually explicit; the final code now explicitly uses `local_hour >= 0 and local_hour < 4`, and the report documents that 04:00 is day.
+The first experiment deep-dive draft treated each order as an independent sample for AOV and margin and calculated weekly orders per active ordering customer. That overstates inferential precision and drops zero-order assigned users. The corrected analysis aggregates outcomes to the randomized customer, uses all assigned users for intent-to-treat metrics, limits purchaser-only AOV/CM comparisons explicitly, and creates a full customer-week grid with zero orders. Its confidence intervals are still normal approximations, so they should be described as approximate rather than definitive.

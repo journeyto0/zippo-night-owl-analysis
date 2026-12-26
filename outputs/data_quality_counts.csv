@@ -1,0 +1,8 @@
+issue,rows_before,rows_after,rows_affected,fix
+duplicate_order_rows,340249,336547,3702,Deduplicate by order_id; prefer app source
+test_order_rows,336547,335647,900,Remove is_test=True after deduplication
+noncanonical_city_rows,340249,340249,102359,Normalize 13 observed raw spellings to four canonical cities
+Z_stamped_UTC_rows,340249,340249,102224,"Count raw Z suffix, parse UTC, convert to IST for local date/hour"
+offset_free_timestamp_rows,340249,340249,238025,"Interpret as UTC per user clarification, then convert to IST"
+refund_rows_preserved,10005,10005,10005,Keep negative -R rows; link via base_order_id
+refund_links_verified,10005,10005,10005,Assert each refund base_order_id resolves to delivered order

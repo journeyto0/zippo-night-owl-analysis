@@ -3,7 +3,7 @@ import re
 
 import pandas as pd
 
-from analysis_common import DATA_DIR, OUTPUT_DIR
+from analysis_common import DATA_DIR, NIGHT_END_HOUR, NIGHT_START_HOUR, OUTPUT_DIR
 
 
 ORDERS_PATH = DATA_DIR / "orders.csv"
@@ -21,8 +21,6 @@ CITY_MAP = {
     "hyderabad": "Hyderabad",
 }
 STATUSES = {"DELIVERED", "CANCELLED", "REFUNDED"}
-NIGHT_START_HOUR = 0
-NIGHT_END_HOUR = 4
 NUMERIC_COLUMNS = (
     "gmv",
     "discount",
@@ -84,6 +82,16 @@ def main() -> None:
     unexpected_cities = set(raw["city_key"]) - set(CITY_MAP)
     assert not unexpected_cities, f"Unmapped order city spellings: {sorted(unexpected_cities)}"
     raw["city_clean"] = raw["city_key"].map(CITY_MAP)
+    city_variant_audit = (
+        raw.groupby("city", dropna=False)
+        .agg(
+            rows=("order_id", "size"),
+            normalized_city=("city_clean", "first"),
+        )
+        .reset_index()
+        .rename(columns={"city": "observed_city"})
+        .sort_values(["normalized_city", "observed_city"])
+    )
     raw_utc_stamped = raw["created_at"].str.endswith("Z")
     has_numeric_offset = raw["created_at"].str.contains(
         re.compile(r"[+-]\d{2}:?\d{2}$"), regex=True
@@ -222,6 +230,60 @@ def main() -> None:
     assert int(q10_export["value"].iloc[0]) == q10_count
     assert int(q11_export["value"].iloc[0]) == q11_count
 
+    data_quality_counts = pd.DataFrame(
+        [
+            {
+                "issue": "duplicate_order_rows",
+                "rows_before": len(raw),
+                "rows_after": len(deduplicated),
+                "rows_affected": duplicate_rows_removed,
+                "fix": "Deduplicate by order_id; prefer app source",
+            },
+            {
+                "issue": "test_order_rows",
+                "rows_before": len(deduplicated),
+                "rows_after": len(clean),
+                "rows_affected": len(test_rows),
+                "fix": "Remove is_test=True after deduplication",
+            },
+            {
+                "issue": "noncanonical_city_rows",
+                "rows_before": len(raw),
+                "rows_after": len(raw),
+                "rows_affected": int(raw["city"].ne(raw["city_clean"]).sum()),
+                "fix": "Normalize 13 observed raw spellings to four canonical cities",
+            },
+            {
+                "issue": "Z_stamped_UTC_rows",
+                "rows_before": len(raw),
+                "rows_after": len(raw),
+                "rows_affected": int(raw_utc_stamped.sum()),
+                "fix": "Count raw Z suffix, parse UTC, convert to IST for local date/hour",
+            },
+            {
+                "issue": "offset_free_timestamp_rows",
+                "rows_before": len(raw),
+                "rows_after": len(raw),
+                "rows_affected": int((~raw_utc_stamped).sum()),
+                "fix": "Interpret as UTC per user clarification, then convert to IST",
+            },
+            {
+                "issue": "refund_rows_preserved",
+                "rows_before": len(refunds),
+                "rows_after": len(clean.loc[clean["is_refund"]]),
+                "rows_affected": len(refunds),
+                "fix": "Keep negative -R rows; link via base_order_id",
+            },
+            {
+                "issue": "refund_links_verified",
+                "rows_before": len(refunds),
+                "rows_after": len(refunds),
+                "rows_affected": int(refunds["base_order_id"].isin(base_by_id.index).sum()),
+                "fix": "Assert each refund base_order_id resolves to delivered order",
+            },
+        ]
+    )
+
     output_columns = [
         column
         for column in (
@@ -240,6 +302,12 @@ def main() -> None:
     q1_export.to_csv(OUTPUT_DIR / "q1_delivered_orders.csv", index=False)
     q10_export.to_csv(OUTPUT_DIR / "q10_duplicates_removed.csv", index=False)
     q11_export.to_csv(OUTPUT_DIR / "q11_utc_stamped_rows.csv", index=False)
+    city_variant_audit.to_csv(
+        OUTPUT_DIR / "data_quality_city_spellings.csv", index=False
+    )
+    data_quality_counts.to_csv(
+        OUTPUT_DIR / "data_quality_counts.csv", index=False
+    )
 
     print(
         "CoVe Q1/Q10/Q11:",
@@ -268,7 +336,7 @@ def main() -> None:
         "Wrote outputs/cleaned_orders.csv, "
         "outputs/q1_delivered_orders.csv, "
         "outputs/q10_duplicates_removed.csv, and "
-        "outputs/q11_utc_stamped_rows.csv"
+        "outputs/q11_utc_stamped_rows.csv and data-quality count audits"
     )
 
 

@@ -5,75 +5,202 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zippto Night Owl Dashboard</title>
   <style>
-    body { margin: 0; font-family: Arial, sans-serif; background: #f4f7fb; color: #172033; }
-    header { padding: 24px; background: #172033; color: white; }
-    main { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
-    .filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-    select { padding: 8px; border-radius: 6px; border: 1px solid #bdc7d8; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
-    .card { background: white; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px #dfe5ef; }
-    .card strong { display: block; margin-top: 8px; font-size: 24px; }
-    table { width: 100%; border-collapse: collapse; background: white; margin-top: 16px; }
-    th, td { padding: 10px; border-bottom: 1px solid #e5e9f0; text-align: left; }
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #172033; background: #f4f7fb; }
+    body { margin: 0; }
+    header { padding: 22px max(18px, calc((100vw - 1260px) / 2)); background: #172033; color: white; }
+    main { max-width: 1260px; margin: 22px auto; padding: 0 16px 40px; }
+    .filters, .cards { display: grid; gap: 12px; }
+    .filters { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 18px; }
+    label, .card, section { background: white; border: 1px solid #e0e6ef; border-radius: 9px; padding: 12px; }
+    label { font-size: 13px; font-weight: 700; }
+    select { display: block; width: 100%; margin-top: 7px; padding: 8px; border: 1px solid #bdc7d8; border-radius: 6px; background: white; }
+    .cards { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); margin-bottom: 18px; }
+    .card { color: #566176; font-size: 13px; }
+    .card strong { display: block; margin-top: 8px; color: #172033; font-size: 23px; }
+    section { margin: 14px 0; overflow: hidden; }
+    .table-wrap { overflow: auto; max-height: 470px; }
+    table { width: 100%; border-collapse: collapse; background: white; font-size: 13px; }
+    th, td { padding: 9px; border-bottom: 1px solid #e5e9f0; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { position: sticky; top: 0; background: #edf2f8; z-index: 1; }
+    .muted { color: #667085; font-size: 13px; }
+    #error { color: #a32121; }
   </style>
 </head>
 <body>
-  <header><h1>Zippto Night Owl</h1><p>Orders, GMV, AOV, margin, repeat, on-time, and experiment</p></header>
+  <header>
+    <h1>Zippto Night Owl</h1>
+    <p>Delivered-order performance by city, IST hour band, week, and experiment group.</p>
+  </header>
   <main>
     <div class="filters">
-      <label>City <select id="city"><option value="All">All</option><option>Bengaluru</option><option>Mumbai</option><option>Gurugram</option><option>Hyderabad</option></select></label>
-      <label>Period <select id="period"><option value="All">All</option><option value="night">Night</option><option value="day">Day</option></select></label>
-      <label>Experiment <select id="experiment"><option value="All">All</option><option value="control">Control</option><option value="free_delivery">Free delivery</option></select></label>
+      <label>City<select id="city"><option value="All">All cities</option></select></label>
+      <label>IST hour band<select id="hourBand"><option value="All">All hours</option><option value="Night">Night (00:00–03:59)</option><option value="Day">Day (04:00–23:59)</option></select></label>
+      <label>Week<select id="week"><option value="All">All weeks</option></select></label>
+      <label>Experiment group<select id="experiment"><option value="All">All groups</option></select></label>
+      <label>Breakdown<select id="breakdown"><option value="city_clean">City</option><option value="local_hour">IST hour</option><option value="week_start">Week</option><option value="experiment_group">Experiment group</option></select></label>
     </div>
     <div class="cards">
-      <div class="card">Delivered orders<strong id="orders">-</strong></div>
-      <div class="card">Night share<strong id="nightShare">-</strong></div>
-      <div class="card">Night AOV<strong id="nightAov">-</strong></div>
-      <div class="card">Night CM/order<strong id="nightCm">-</strong></div>
-      <div class="card">Night repeat rate<strong id="repeatRate">-</strong></div>
-      <div class="card">Experiment lift<strong id="lift">-</strong></div>
+      <div class="card">Delivered orders<strong id="orders">—</strong></div>
+      <div class="card">GMV<strong id="gmv">—</strong></div>
+      <div class="card">AOV (GMV/order)<strong id="aov">—</strong></div>
+      <div class="card">Contribution margin/order<strong id="cm">—</strong></div>
+      <div class="card">Repeat rate (2+ filtered orders)<strong id="repeat">—</strong></div>
+      <div class="card">On-time %<strong id="onTime">—</strong></div>
     </div>
-    <table>
-      <thead><tr><th>City / Metric</th><th>Value</th></tr></thead>
-      <tbody id="body"></tbody>
-    </table>
+    <section>
+      <h2 id="breakdownTitle">Breakdown by city</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Dimension</th><th>Orders</th><th>GMV</th><th>AOV</th><th>CM/order</th><th>Repeat rate</th><th>On-time %</th></tr></thead>
+        <tbody id="summaryRows"></tbody>
+      </table></div>
+    </section>
+    <section>
+      <h2>Order drill-down</h2>
+      <p id="drillCount" class="muted"></p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Order</th><th>City</th><th>Local date</th><th>Week</th><th>Hour</th><th>Group</th><th>GMV</th><th>CM</th><th>On-time</th></tr></thead>
+        <tbody id="detailRows"></tbody>
+      </table></div>
+    </section>
+    <p id="error"></p>
   </main>
   <script>
-    const fmt = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2});
-    async function csv(path) {
-      const response = await fetch(path);
-      if (!response.ok) throw new Error(path);
-      const [headerLine, ...lines] = (await response.text()).trim().split(/\r?\n/);
-      const headers = headerLine.split(',');
-      return lines.map(line => {
-        const values = line.split(',');
-        return Object.fromEntries(headers.map((h,i) => [h, values[i]]));
-      });
+    const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+    const percent = value => `${number.format(value)}%`;
+    const money = value => `₹${number.format(value)}`;
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [], value = '', quoted = false;
+      for (let i = 0; i < text.length; i += 1) {
+        const char = text[i];
+        if (char === '"' && quoted && text[i + 1] === '"') {
+          value += '"'; i += 1;
+        } else if (char === '"') {
+          quoted = !quoted;
+        } else if (char === ',' && !quoted) {
+          row.push(value); value = '';
+        } else if ((char === '\n' || char === '\r') && !quoted) {
+          if (char === '\r' && text[i + 1] === '\n') i += 1;
+          row.push(value);
+          if (row.some(cell => cell !== '')) rows.push(row);
+          row = []; value = '';
+        } else {
+          value += char;
+        }
+      }
+      if (value !== '' || row.length) {
+        row.push(value);
+        rows.push(row);
+      }
+      const headers = rows.shift();
+      return rows.map(cells => Object.fromEntries(headers.map((key, i) => [key, cells[i] ?? ''])));
     }
-    async function render() {
-      const [q1, q2, q3, q4, q6, q7, q8, q12] = await Promise.all([
-        csv('../outputs/q1_delivered_orders.csv'), csv('../outputs/q2_net_gmv_by_city.csv'),
-        csv('../outputs/q3_night_order_share.csv'), csv('../outputs/q4_aov_night_day.csv'),
-        csv('../outputs/q6_cm_per_order_night_day.csv'), csv('../outputs/q7_night_cm_by_city.csv'),
-        csv('../outputs/q8_night_repeat_rate.csv'), csv('../outputs/q12_experiment_night_orders_per_user.csv')
-      ]);
+
+    let allOrders = [];
+    async function loadData() {
+      const response = await fetch('../outputs/dashboard_orders.csv');
+      if (!response.ok) throw new Error(`Could not load dashboard data (${response.status}).`);
+      allOrders = parseCsv(await response.text());
+      for (const row of allOrders) {
+        row.local_hour = Number(row.local_hour);
+        row.gmv = Number(row.gmv);
+        row.contribution_margin = Number(row.contribution_margin);
+        row.on_time = row.on_time === 'True';
+      }
+      fillOptions('city', 'city_clean');
+      fillOptions('week', 'week_start', true);
+      fillOptions('experiment', 'experiment_group');
+      render();
+    }
+
+    function fillOptions(selectId, column, descending = false) {
+      const select = document.getElementById(selectId);
+      const values = [...new Set(allOrders.map(row => row[column]))].sort();
+      if (descending) values.reverse();
+      for (const value of values) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = value;
+        select.append(option);
+      }
+    }
+
+    function matchesFilters(row) {
       const city = document.getElementById('city').value;
-      document.getElementById('orders').textContent = fmt.format(+q1[0].value);
-      document.getElementById('nightShare').textContent = fmt.format(+q3[0].night_order_share_pct) + '%';
-      const nightAov = q4.find(row => row.period === 'night');
-      document.getElementById('nightAov').textContent = fmt.format(+nightAov.aov_gmv);
-      const nightCm = q6.find(row => row.period === 'night');
-      document.getElementById('nightCm').textContent = fmt.format(+nightCm.contribution_margin_per_order);
-      document.getElementById('repeatRate').textContent = fmt.format(+q8[0].night_repeat_rate_pct) + '%';
-      const free = q12.find(row => row.experiment_group === 'free_delivery');
-      document.getElementById('lift').textContent = fmt.format(+free.lift_vs_control_pct) + '%';
-      const rows = city === 'All' ? q2 : q2.filter(row => row.city === city);
-      document.getElementById('body').innerHTML = rows.map(row =>
-        `<tr><td>${row.city || row.city_clean || 'Metric'}</td><td>${fmt.format(+row.net_gmv)}</td></tr>`
+      const band = document.getElementById('hourBand').value;
+      const week = document.getElementById('week').value;
+      const experiment = document.getElementById('experiment').value;
+      return (city === 'All' || row.city_clean === city)
+        && (band === 'All' || (band === 'Night' ? row.period === 'night' : row.period === 'day'))
+        && (week === 'All' || row.week_start === week)
+        && (experiment === 'All' || row.experiment_group === experiment);
+    }
+
+    function stats(rows) {
+      const customerOrders = new Map();
+      let gmv = 0, cm = 0, onTime = 0;
+      for (const row of rows) {
+        gmv += row.gmv;
+        cm += row.contribution_margin;
+        if (row.on_time) onTime += 1;
+        customerOrders.set(row.customer_id, (customerOrders.get(row.customer_id) || 0) + 1);
+      }
+      const repeatCustomers = [...customerOrders.values()].filter(count => count >= 2).length;
+      return {
+        orders: rows.length,
+        gmv,
+        aov: rows.length ? gmv / rows.length : 0,
+        cmPerOrder: rows.length ? cm / rows.length : 0,
+        repeatRate: customerOrders.size ? repeatCustomers / customerOrders.size * 100 : 0,
+        onTime: rows.length ? onTime / rows.length * 100 : 0,
+        customers: customerOrders.size
+      };
+    }
+
+    function render() {
+      const filtered = allOrders.filter(matchesFilters);
+      const total = stats(filtered);
+      document.getElementById('orders').textContent = number.format(total.orders);
+      document.getElementById('gmv').textContent = money(total.gmv);
+      document.getElementById('aov').textContent = money(total.aov);
+      document.getElementById('cm').textContent = money(total.cmPerOrder);
+      document.getElementById('repeat').textContent = percent(total.repeatRate);
+      document.getElementById('onTime').textContent = percent(total.onTime);
+
+      const dimension = document.getElementById('breakdown').value;
+      const title = dimension === 'city_clean' ? 'city'
+        : dimension === 'local_hour' ? 'IST hour'
+        : dimension === 'week_start' ? 'week'
+        : 'experiment group';
+      document.getElementById('breakdownTitle').textContent = `Breakdown by ${title}`;
+      const buckets = new Map();
+      for (const row of filtered) {
+        const key = dimension === 'local_hour' ? String(row[dimension]).padStart(2, '0') : row[dimension];
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(row);
+      }
+      document.getElementById('summaryRows').innerHTML = [...buckets.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+        .map(([key, rows]) => {
+          const s = stats(rows);
+          return `<tr><td>${key}</td><td>${number.format(s.orders)}</td><td>${money(s.gmv)}</td><td>${money(s.aov)}</td><td>${money(s.cmPerOrder)}</td><td>${percent(s.repeatRate)}</td><td>${percent(s.onTime)}</td></tr>`;
+        }).join('');
+
+      const detail = filtered.slice().sort((a, b) => b.local_date.localeCompare(a.local_date)).slice(0, 100);
+      document.getElementById('drillCount').textContent = `Showing ${number.format(detail.length)} of ${number.format(filtered.length)} matching orders.`;
+      document.getElementById('detailRows').innerHTML = detail.map(row =>
+        `<tr><td>${row.order_id}</td><td>${row.city_clean}</td><td>${row.local_date}</td><td>${row.week_start}</td><td>${String(row.local_hour).padStart(2, '0')}</td><td>${row.experiment_group}</td><td>${money(row.gmv)}</td><td>${money(row.contribution_margin)}</td><td>${row.on_time ? 'Yes' : 'No'}</td></tr>`
       ).join('');
     }
-    ['city','period','experiment'].forEach(id => document.getElementById(id).addEventListener('change', render));
-    render().catch(error => document.getElementById('body').innerHTML = `<tr><td colspan="2">Serve dashboard with a local HTTP server: ${error.message}</td></tr>`);
+
+    ['city', 'hourBand', 'week', 'experiment', 'breakdown'].forEach(id =>
+      document.getElementById(id).addEventListener('change', render)
+    );
+    loadData().catch(error => {
+      document.getElementById('error').textContent = error.message;
+    });
   </script>
 </body>
 </html>

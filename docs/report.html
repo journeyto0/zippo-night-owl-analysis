@@ -37,15 +37,19 @@
 
   <h2>Night definition and data quality</h2>
   <p>Night is the half-open IST window 00:00 to 04:00: <code>local_hour &gt;= 0 and local_hour &lt; 4</code>. Offset-free timestamps are interpreted as UTC per the analysis brief, then converted to IST. Z-stamped raw rows are counted before conversion. Refund IDs ending in <code>-R</code> remain negative rows linked to delivered base IDs.</p>
+  <p>Cleaning removed 3,702 duplicate rows (340,249 → 336,547) and 900 test rows (336,547 → 335,647). Of 340,249 raw rows, 102,359 city values were noncanonical (13 observed spellings normalized to four cities), 102,224 had a raw UTC <code>Z</code> suffix, and 238,025 timestamps were offset-free and interpreted as UTC. All 10,005 negative refund rows were preserved and linked to delivered base orders. Full before/after counts are in <a href="../outputs/data_quality_counts.csv">data_quality_counts.csv</a>; source spelling counts are in <a href="../outputs/data_quality_city_spellings.csv">data_quality_city_spellings.csv</a>.</p>
 
   <h2>Experiment readout</h2>
-  <p>Conversion: 56.12% control versus 56.47% free delivery, +0.36 percentage points (approximate 95% CI -0.59 to +1.30, p=0.463). Frequency: +0.032 night orders per assigned user (95% CI +0.0086 to +0.0555, p=0.0075). Night AOV: -0.80 INR (95% CI -5.84 to +4.23). Night margin: -5.72 INR per order (95% CI -7.11 to -4.33).</p>
+  <p>Assignment included 20,902 control and 21,098 free-delivery users. Baseline diagnostics across signup tenure, pre-launch order count, night orders, GMV, and city showed all eight standardized mean differences below 0.1 (maximum absolute SMD 0.0256); see <a href="../outputs/experiment_randomization_balance.csv">randomization balance</a>. This supports measured baseline balance, not proof of assignment implementation.</p>
+  <p>Estimates use the assigned customer as the analysis unit. Conversion was 56.12% control versus 56.47% free delivery, +0.36 percentage points (approximate 95% CI -0.59 to +1.30, p=0.463). Intent-to-treat night frequency increased +0.032 orders per assigned user (95% CI +0.0086 to +0.0555, p=0.0075), with zero-order users included. Among night purchasers, user-mean AOV difference was +1.90 INR (95% CI -3.83 to +7.63, p=0.515) and user-mean CM/order difference was -3.82 INR (95% CI -5.15 to -2.50, approximate p&lt;0.001). CM per assigned user, with zero-order users set to zero, differed by -4.47 INR (95% CI -5.79 to -3.14, approximate p&lt;0.001). These are normal-approximate intervals and tests.</p>
+  <p>Zero-inclusive weekly frequency uses all 42,000 assigned users in each of nine observed weeks. The treatment-minus-control change from the first four to last four weeks was -0.0037 orders per user-week (95% CI -0.0083 to +0.0009, p=0.112); this does not establish a novelty fade. Full estimates are in <a href="../outputs/experiment_effects_with_uncertainty.csv">experiment_effects_with_uncertainty.csv</a> and weekly detail in <a href="../outputs/experiment_novelty_by_week.csv">experiment_novelty_by_week.csv</a>.</p>
+  <p>Contribution margin by city and IST hour is available in <a href="../outputs/q6_cm_by_city_hour.csv">q6_cm_by_city_hour.csv</a>. The 912 enabled store-nights (16 stores × 57 dates) contribute 2,097,600 INR in fixed costs, including any zero-activity store-night costs; allocations reconcile to the overall night CM.</p>
 
   <section class="memo">
     <h2>CFO Memo — One-Page Decision</h2>
     <p><strong>Decision:</strong> Pilot cautiously with city-level guardrails, not as an unconditional rollout.</p>
     <p><strong>Evidence:</strong> (1) Free delivery increased night frequency 3.18%. (2) Night CM/order is only 20.04 INR versus 92.24 INR for day. (3) Hyderabad is -0.40 INR per night order.</p>
-    <p><strong>Risks:</strong> Conversion is uncertain; the assignment is 20,902 control versus 21,098 free-delivery; UTC assumptions affect midnight windows; and fixed store-night costs are material.</p>
+    <p><strong>Risks:</strong> Conversion is uncertain; assignment is 20,902 control versus 21,098 free-delivery; UTC assumptions affect midnight windows; and fixed store-night costs are material. The weekly novelty estimate is directionally negative but inconclusive.</p>
     <p><strong>Recommendation:</strong> Extend for four weeks in Mumbai and Bengaluru, with Hyderabad and Gurugram under cost review and conversion/margin gates.</p>
   </section>
 
@@ -54,6 +58,8 @@
     <li>Query manifest: <a href="../outputs/queries_manifest.json">queries_manifest.json</a></li>
     <li>Dashboard: <a href="../dashboard/index.html">dashboard/index.html</a></li>
     <li>Source scripts: <a href="../src/">src/</a></li>
+    <li>AI judgment: <a href="ai_judgment.md">ai_judgment.md</a></li>
+    <li>Data quality detail: <a href="data_quality.md">data_quality.md</a></li>
   </ul>
 </body>
 </html>

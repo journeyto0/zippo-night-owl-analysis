@@ -8,9 +8,15 @@
     "experiment_effects": "outputs/experiment_effects_with_uncertainty.csv",
     "experiment_novelty": "outputs/experiment_novelty_by_week.csv",
     "experiment_group_readout": "outputs/experiment_group_readout.csv",
+    "experiment_novelty_summary": "outputs/experiment_novelty_summary.csv",
+    "experiment_randomization_balance": "outputs/experiment_randomization_balance.csv",
     "cfo_memo": "docs/cfo_memo.md",
     "ai_judgment": "docs/ai_judgment.md",
     "data_quality": "docs/data_quality.md",
+    "data_quality_counts": "outputs/data_quality_counts.csv",
+    "data_quality_city_spellings": "outputs/data_quality_city_spellings.csv",
+    "contribution_margin_by_city_hour": "outputs/q6_cm_by_city_hour.csv",
+    "dashboard_order_data": "outputs/dashboard_orders.csv",
     "dashboard": "dashboard/index.html"
   },
   "queries": {

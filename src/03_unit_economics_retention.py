@@ -3,7 +3,13 @@ import math
 
 import pandas as pd
 
-from analysis_common import DATA_DIR, LAUNCH_DATE, OUTPUT_DIR, load_cleaned_orders
+from analysis_common import (
+    DATA_DIR,
+    LAUNCH_DATE,
+    NIGHT_END_HOUR,
+    OUTPUT_DIR,
+    load_cleaned_orders,
+)
 
 
 def read_night_enabled(values: pd.Series) -> pd.Series:
@@ -229,6 +235,117 @@ def main() -> None:
     assert q7["contribution_margin_per_night_order"].notna().any()
     worst_city = q7["contribution_margin_per_night_order"].dropna().iloc[0]
 
+    city_night_counts = night_orders.groupby("city_clean")["order_id"].size()
+    city_night_store_cost = store_cost_city.set_index("city_clean")[
+        "night_store_cost"
+    ]
+    city_store_cost_per_order = city_night_store_cost.div(city_night_counts)
+    delivered["allocated_night_store_cost"] = 0.0
+    night_mask = delivered["is_night"]
+    delivered.loc[night_mask, "allocated_night_store_cost"] = (
+        delivered.loc[night_mask, "city_clean"]
+        .map(city_store_cost_per_order)
+        .fillna(0)
+    )
+    delivered["contribution_margin"] = (
+        delivered["pre_store_cm"] - delivered["allocated_night_store_cost"]
+    )
+    delivered["on_time"] = (
+        delivered["delivered_minutes"] <= delivered["promised_minutes"]
+    )
+
+    city_hour_metrics = (
+        delivered.groupby(["city_clean", "local_hour"], as_index=False)
+        .agg(
+            orders=("order_id", "size"),
+            gmv=("gmv", "sum"),
+            net_revenue=("net_revenue", "sum"),
+            rider_cost=("rider_cost_per_order", "sum"),
+            packaging_cost=("packaging_cost", "sum"),
+            allocated_night_store_cost=("allocated_night_store_cost", "sum"),
+            contribution_margin=("contribution_margin", "sum"),
+            on_time_orders=("on_time", "sum"),
+        )
+    )
+    city_hour_domain = pd.DataFrame(
+        {"city_clean": sorted(stores["city"].unique())}
+    ).merge(pd.DataFrame({"local_hour": range(24)}), how="cross")
+    q6_city_hour = city_hour_domain.merge(
+        city_hour_metrics,
+        on=["city_clean", "local_hour"],
+        how="left",
+        validate="one_to_one",
+    )
+    q6_city_hour["orders"] = q6_city_hour["orders"].fillna(0).astype(int)
+    for column in (
+        "gmv",
+        "net_revenue",
+        "rider_cost",
+        "packaging_cost",
+        "allocated_night_store_cost",
+        "contribution_margin",
+        "on_time_orders",
+    ):
+        q6_city_hour[column] = q6_city_hour[column].fillna(0)
+    q6_city_hour["hour_band"] = q6_city_hour["local_hour"].map(
+        lambda hour: "Night (00-03)" if hour < NIGHT_END_HOUR else "Day (04-23)"
+    )
+    q6_city_hour["contribution_margin_per_order"] = (
+        q6_city_hour["contribution_margin"]
+        / q6_city_hour["orders"].where(q6_city_hour["orders"].gt(0))
+    )
+    q6_city_hour["on_time_pct"] = (
+        q6_city_hour["on_time_orders"]
+        / q6_city_hour["orders"].where(q6_city_hour["orders"].gt(0))
+        * 100
+    )
+    assert int(q6_city_hour["orders"].sum()) == delivered_order_count
+    assert math.isclose(
+        float(q6_city_hour["contribution_margin"].sum()),
+        float(q7["contribution_margin_total"].sum())
+        + float(day_orders["pre_store_cm"].sum()),
+        rel_tol=1e-12,
+        abs_tol=1e-6,
+    ), "City/hour CM does not reconcile to net night and day contribution"
+
+    assignments = pd.read_csv(
+        DATA_DIR / "experiment_assignment.csv",
+        dtype=str,
+        keep_default_na=False,
+    )
+    assert assignments["customer_id"].is_unique
+    dashboard_orders = delivered.merge(
+        assignments[["customer_id", "experiment_group"]],
+        on="customer_id",
+        how="left",
+        validate="many_to_one",
+    )
+    dashboard_orders["experiment_group"] = dashboard_orders[
+        "experiment_group"
+    ].fillna("unassigned")
+    dashboard_orders["week_start"] = (
+        pd.to_datetime(dashboard_orders["local_date"])
+        .dt.to_period("W-SUN")
+        .dt.start_time.dt.strftime("%Y-%m-%d")
+    )
+    dashboard_columns = [
+        "order_id",
+        "customer_id",
+        "city_clean",
+        "local_date",
+        "week_start",
+        "local_hour",
+        "period",
+        "experiment_group",
+        "gmv",
+        "contribution_margin",
+        "on_time",
+    ]
+    assert dashboard_orders["order_id"].is_unique
+    dashboard_orders.loc[:, dashboard_columns].to_csv(
+        OUTPUT_DIR / "dashboard_orders.csv", index=False
+    )
+
     night_repeaters = night_orders.loc[
         night_orders["created_at_ist"].ge(LAUNCH_DATE)
     ]
@@ -282,6 +399,9 @@ def main() -> None:
     q7.to_csv(OUTPUT_DIR / "q7_night_cm_by_city.csv", index=False)
     q8.to_csv(OUTPUT_DIR / "q8_night_repeat_rate.csv", index=False)
     store_nights.to_csv(OUTPUT_DIR / "q6_store_night_cost_audit.csv", index=False)
+    q6_city_hour.to_csv(
+        OUTPUT_DIR / "q6_cm_by_city_hour.csv", index=False
+    )
 
     print(
         "CoVe Q6/Q7/Q8:",
@@ -311,6 +431,15 @@ def main() -> None:
             ),
             "night_store_cost_total_inr": round(store_cost_total, 2),
             "worst_city_night_cm_per_order": float(worst_city),
+            "city_hour_cells": len(q6_city_hour),
+            "city_hour_orders": int(q6_city_hour["orders"].sum()),
+            "city_hour_cm_total": round(
+                float(q6_city_hour["contribution_margin"].sum()), 2
+            ),
+            "dashboard_order_rows": len(dashboard_orders),
+            "dashboard_unassigned_orders": int(
+                dashboard_orders["experiment_group"].eq("unassigned").sum()
+            ),
             "repeat_customers_plus_denominator": (
                 repeat_customers,
                 customers_with_night_order,

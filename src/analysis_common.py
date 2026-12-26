@@ -8,6 +8,8 @@ DATA_DIR = ROOT_DIR / "data"
 OUTPUT_DIR = ROOT_DIR / "outputs"
 CLEAN_ORDERS_PATH = OUTPUT_DIR / "cleaned_orders.csv"
 IST = "Asia/Kolkata"
+NIGHT_START_HOUR = 0
+NIGHT_END_HOUR = 4
 LAUNCH_DATE = pd.Timestamp("2026-09-28", tz=IST)
 
 

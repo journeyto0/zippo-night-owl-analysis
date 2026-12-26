@@ -18,3 +18,8 @@ v1.1 adds `questions.md` and this README. The data files are unchanged from v1.
 - Dashboard: serve `dashboard/index.html` locally with `python -m http.server 8000`, or publish the `dashboard/` folder with GitHub Pages.
 - Live dashboard URL: add the public URL here when published.
 - Public report HTML: [`docs/report.html`](docs/report.html)
+- Detailed answer table and reproducible output links: [`docs/report_draft.md`](docs/report_draft.md)
+- Experiment statistics and zero-inclusive weekly novelty: `outputs/experiment_effects_with_uncertainty.csv`, `outputs/experiment_novelty_by_week.csv`, and `outputs/experiment_novelty_summary.csv`
+- Experiment assignment balance diagnostics: `outputs/experiment_randomization_balance.csv`
+- City × IST-hour contribution margin and dashboard source data: `outputs/q6_cm_by_city_hour.csv` and `outputs/dashboard_orders.csv`
+- Data-quality counts: `outputs/data_quality_counts.csv` and `outputs/data_quality_city_spellings.csv`
