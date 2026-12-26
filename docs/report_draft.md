@@ -19,7 +19,7 @@ All answers below are calculated by the pandas scripts and saved CSVs. Monetary 
 
 ## Audit notes and assumptions
 
-- Night is implemented as the half-open local IST window `[00:00, 04:00)` (`local_hour >= 0 and local_hour < 4`), so 04:00:00 is day, not night. This matches the wording “between 00:00 and 04:00” in [`questions.md`](./questions.md) while avoiding silently changing the existing 0–3 hour implementation.
+- Night is the half-open IST window `[00:00, 04:00)` (`local_hour >= 0 and local_hour < 4`); 04:00 is day, as defined in [`questions.md`](./questions.md).
 - Offset-free timestamps were interpreted as UTC because that was the requested clarification; all parsed timestamps were then converted to Asia/Kolkata. The raw source has `app` timestamps without an offset and `legacy_pos` timestamps ending in `Z`; the README says timestamp conventions vary by `source_system`. Cross-source duplicate pairs can differ by 5 hours 30 minutes. The resulting night/day and since-launch figures are therefore **conditional on the UTC interpretation of offset-free app values**.
 - Duplicate rows are removed by raw `order_id` before test filtering. When a repeated ID has both source systems, the `app` row is retained; the economic/customer fields and normalized city agree, but some timestamps differ. Exact raw IDs ending in `-R` are refunds; the suffix is removed into a separate `base_order_id` for linkage, and negative refund rows remain in the cleaned file.
 - There were 14,455 since-launch night orders at stores whose `night_enabled` value is false. Per the cost-sheet field and note, night store costs are charged only for enabled stores; those orders still incur rider and packaging costs.

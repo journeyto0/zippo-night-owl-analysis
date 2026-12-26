@@ -6,9 +6,9 @@ India AI Open, Round 2, Data Analyst (Build).
 - `customers.csv`, `stores.csv`, `riders.csv`: dimensions.
 - `experiment_assignment.csv`: each customer's group (`free_delivery` or `control`) for the night free-delivery experiment.
 - `cost_sheet.json`, `cost_rider_by_hour.csv`: margin, packaging, night store and rider costs.
-- `questions.md`: the 12 business questions and the definitions to use.
+- [`docs/questions.md`](docs/questions.md): the 12 business questions and definitions.
 
-v1.1 adds `questions.md` and this README. The data files are unchanged from v1.
+The source data files are unchanged from v1.
 
 ## Public submission checklist
 

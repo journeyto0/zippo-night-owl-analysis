@@ -25,6 +25,9 @@
     th { position: sticky; top: 0; background: #edf2f8; z-index: 1; }
     .muted { color: #667085; font-size: 13px; }
     #error { color: #a32121; }
+    .pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+    button { padding: 7px 12px; border: 1px solid #bdc7d8; border-radius: 6px; background: white; color: #172033; cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
   </style>
 </head>
 <body>
@@ -62,6 +65,11 @@
         <thead><tr><th>Order</th><th>City</th><th>Local date</th><th>Week</th><th>Hour</th><th>Group</th><th>GMV</th><th>CM</th><th>On-time</th></tr></thead>
         <tbody id="detailRows"></tbody>
       </table></div>
+      <div class="pagination">
+        <button id="previousPage" type="button" disabled>Previous</button>
+        <span id="pageInfo" class="muted"></span>
+        <button id="nextPage" type="button" disabled>Next</button>
+      </div>
     </section>
     <p id="error"></p>
   </main>
@@ -69,6 +77,13 @@
     const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
     const percent = value => `${number.format(value)}%`;
     const money = value => `₹${number.format(value)}`;
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
 
     function parseCsv(text) {
       const rows = [];
@@ -99,15 +114,46 @@
     }
 
     let allOrders = [];
+    let currentPage = 0;
+    const pageSize = 100;
+
     async function loadData() {
       const response = await fetch('../outputs/dashboard_orders.csv');
-      if (!response.ok) throw new Error(`Could not load dashboard data (${response.status}).`);
+      if (!response.ok) {
+        throw new Error(
+          `Dashboard data returned HTTP ${response.status}. Ensure the repository/site is public and outputs/dashboard_orders.csv is deployed.`
+        );
+      }
       allOrders = parseCsv(await response.text());
+      const requiredColumns = [
+        'order_id', 'customer_id', 'city_clean', 'local_date', 'week_start',
+        'local_hour', 'period', 'experiment_group', 'gmv',
+        'contribution_margin', 'on_time'
+      ];
+      if (!allOrders.length || requiredColumns.some(column => !(column in allOrders[0]))) {
+        throw new Error('Dashboard data is empty or missing required columns.');
+      }
+      const orderIds = new Set();
       for (const row of allOrders) {
+        if (orderIds.has(row.order_id)) {
+          throw new Error('Dashboard data contains duplicate order IDs.');
+        }
+        orderIds.add(row.order_id);
         row.local_hour = Number(row.local_hour);
         row.gmv = Number(row.gmv);
         row.contribution_margin = Number(row.contribution_margin);
+        if (!['True', 'False'].includes(row.on_time)) {
+          throw new Error('Dashboard data contains an invalid on-time value.');
+        }
         row.on_time = row.on_time === 'True';
+        if (
+          !Number.isFinite(row.local_hour)
+          || !Number.isFinite(row.gmv)
+          || !Number.isFinite(row.contribution_margin)
+          || !['night', 'day'].includes(row.period)
+        ) {
+          throw new Error('Dashboard data contains an invalid order value.');
+        }
       }
       fillOptions('city', 'city_clean');
       fillOptions('week', 'week_start', true);
@@ -185,19 +231,43 @@
         .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
         .map(([key, rows]) => {
           const s = stats(rows);
-          return `<tr><td>${key}</td><td>${number.format(s.orders)}</td><td>${money(s.gmv)}</td><td>${money(s.aov)}</td><td>${money(s.cmPerOrder)}</td><td>${percent(s.repeatRate)}</td><td>${percent(s.onTime)}</td></tr>`;
+          return `<tr><td>${escapeHtml(key)}</td><td>${number.format(s.orders)}</td><td>${money(s.gmv)}</td><td>${money(s.aov)}</td><td>${money(s.cmPerOrder)}</td><td>${percent(s.repeatRate)}</td><td>${percent(s.onTime)}</td></tr>`;
         }).join('');
 
-      const detail = filtered.slice().sort((a, b) => b.local_date.localeCompare(a.local_date)).slice(0, 100);
-      document.getElementById('drillCount').textContent = `Showing ${number.format(detail.length)} of ${number.format(filtered.length)} matching orders.`;
+      const sortedOrders = filtered.slice().sort((a, b) =>
+        b.local_date.localeCompare(a.local_date)
+        || a.order_id.localeCompare(b.order_id)
+      );
+      const pageStart = currentPage * pageSize;
+      const detail = sortedOrders.slice(pageStart, pageStart + pageSize);
+      const firstOrder = filtered.length ? pageStart + 1 : 0;
+      const lastOrder = pageStart + detail.length;
+      document.getElementById('drillCount').textContent =
+        `Showing ${number.format(firstOrder)}–${number.format(lastOrder)} of ${number.format(filtered.length)} matching orders.`;
       document.getElementById('detailRows').innerHTML = detail.map(row =>
-        `<tr><td>${row.order_id}</td><td>${row.city_clean}</td><td>${row.local_date}</td><td>${row.week_start}</td><td>${String(row.local_hour).padStart(2, '0')}</td><td>${row.experiment_group}</td><td>${money(row.gmv)}</td><td>${money(row.contribution_margin)}</td><td>${row.on_time ? 'Yes' : 'No'}</td></tr>`
+        `<tr><td>${escapeHtml(row.order_id)}</td><td>${escapeHtml(row.city_clean)}</td><td>${escapeHtml(row.local_date)}</td><td>${escapeHtml(row.week_start)}</td><td>${String(row.local_hour).padStart(2, '0')}</td><td>${escapeHtml(row.experiment_group)}</td><td>${money(row.gmv)}</td><td>${money(row.contribution_margin)}</td><td>${row.on_time ? 'Yes' : 'No'}</td></tr>`
       ).join('');
+      const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+      document.getElementById('pageInfo').textContent =
+        `Page ${number.format(currentPage + 1)} of ${number.format(pageCount)}`;
+      document.getElementById('previousPage').disabled = currentPage === 0;
+      document.getElementById('nextPage').disabled = currentPage + 1 >= pageCount;
     }
 
     ['city', 'hourBand', 'week', 'experiment', 'breakdown'].forEach(id =>
-      document.getElementById(id).addEventListener('change', render)
+      document.getElementById(id).addEventListener('change', () => {
+        currentPage = 0;
+        render();
+      })
     );
+    document.getElementById('previousPage').addEventListener('click', () => {
+      currentPage = Math.max(0, currentPage - 1);
+      render();
+    });
+    document.getElementById('nextPage').addEventListener('click', () => {
+      currentPage += 1;
+      render();
+    });
     loadData().catch(error => {
       document.getElementById('error').textContent = error.message;
     });
