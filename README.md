@@ -15,8 +15,9 @@ The source data files are unchanged from v1.
 - Repository: publish this workspace as a public GitHub repository.
 - Report: publish `docs/report_draft.md` as a public PDF or Google Doc and place the public URL in this README.
 - SQL/notebook: this repository provides pandas scripts in `src/`.
-- Dashboard: serve `dashboard/index.html` locally with `python -m http.server 8000`, or publish the `dashboard/` folder with GitHub Pages.
-- Live dashboard URL: add the public URL here when published.
+- Dashboard: deploy `streamlit_app.py` from the `master` branch using Streamlit Community Cloud. Dependencies are listed in `requirements.txt`.
+- Run the Streamlit dashboard locally with `streamlit run streamlit_app.py`.
+- Live dashboard URL: add the public Streamlit app URL here when published.
 - Public report HTML: [`docs/report.html`](docs/report.html)
 - Detailed answer table and reproducible output links: [`docs/report_draft.md`](docs/report_draft.md)
 - Experiment statistics and zero-inclusive weekly novelty: `outputs/experiment_effects_with_uncertainty.csv`, `outputs/experiment_novelty_by_week.csv`, and `outputs/experiment_novelty_summary.csv`
