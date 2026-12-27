@@ -16,7 +16,7 @@ The source data files are unchanged from v1.
 - Report: publish `docs/report_draft.md` as a public PDF or Google Doc and place the public URL in this README.
 - SQL/notebook: this repository provides pandas scripts in `src/`.
 - Dashboard: deploy `streamlit_app.py` from the `master` branch using Streamlit Community Cloud. Dependencies are listed in `requirements.txt`.
-- We run the Dashbaord via Streamlit (`https://zippo-night-owl-analysis-r2.streamlit.app/`.
+- We run the Dashbaord via Streamlit (https://zippo-night-owl-analysis-r2.streamlit.app.
 - Live dashboard URL: add the public Streamlit app URL here when published.
 - Public report HTML: [`docs/report.html`](docs/report.html)
 - Detailed answer table and reproducible output links: [`docs/report_draft.md`](docs/report_draft.md)
